@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Name the Next Fibonacci Number</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --charcoal:#2e393a; --slate:#5b6a73; --frost:#ced9de; --sage:#9eada4; --forest:#263e1f;
+    --L:clamp(36px,min(4vw,7vh),56px); --M:clamp(20px,min(1.9vw,3.4vh),26px); --S:clamp(15px,min(1.3vw,2.4vh),18px);
+    --page:#e8edef; --card:#f7f9fa; --light:#e9eff1; --muted:#9fb0b6;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:"Cormorant Garamond",Georgia,serif;font-variant-numeric:lining-nums;font-weight:500;color:var(--charcoal);background:var(--page);height:100vh;overflow:hidden}
+  input,button{font-family:inherit;font-variant-numeric:lining-nums}
+
+  /* ---------- Two equal halves, full height ---------- */
+  main{height:100%;display:grid;grid-template-columns:1fr 1fr;gap:clamp(14px,1.6vw,22px);padding:clamp(14px,2vw,26px)}
+  .card{border-radius:0;position:relative;min-height:0;box-shadow:0 1px 2px rgba(46,57,58,.06),0 22px 44px -30px rgba(46,57,58,.55)}
+
+  /* ---------- Question side ---------- */
+  #quiz{background:var(--charcoal);color:var(--light);display:flex;flex-direction:column;justify-content:center;
+        padding:clamp(18px,4vh,48px) clamp(24px,4vw,60px);gap:clamp(8px,1.6vh,16px);overflow:hidden}
+  #quiz>*{flex-shrink:0}
+  h1{font-weight:700;font-size:var(--L);line-height:1;color:#fff}
+  .subtitle{font-weight:600;font-size:var(--M);color:var(--frost);line-height:1.15}
+  .rule{font-size:var(--S);color:var(--muted);line-height:1.35;margin-bottom:clamp(4px,1.4vh,14px)}
+
+  .question{font-weight:700;font-size:var(--S);letter-spacing:.18em;text-transform:uppercase;color:var(--frost)}
+  .number{background:var(--sage);color:var(--charcoal);border-radius:14px;padding:10px 18px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+  .number .lbl{font-size:var(--S);font-weight:600;opacity:.8}
+  #current{font-weight:700;font-size:var(--M);word-break:break-all;line-height:1.1;max-height:14vh;overflow-y:auto;flex:1;min-width:0}
+  #digits{font-size:var(--S);opacity:.75}
+  #current .prev{opacity:.55;font-weight:600} #current .sep{opacity:.45;margin-right:.35em}
+
+  form{display:flex;gap:10px}
+  #guess{flex:1;min-width:0;font-weight:600;font-size:var(--M);padding:8px 16px;border:none;border-radius:14px;
+         background:var(--frost);color:var(--charcoal);outline:none;transition:background .2s}
+  #guess:focus{background:#e3eaee}
+  #guess::placeholder{color:#7d8c93}
+  button{cursor:pointer;border:none;border-radius:14px}
+  .primary{background:var(--slate);color:#fff;font-weight:700;padding:0 26px;font-size:var(--M);transition:background .2s}
+  .primary:hover{background:#6b7b85}
+  .soft{background:rgba(255,255,255,.08);color:var(--light);padding:6px 22px;font-size:var(--S);font-weight:600;border-radius:12px;transition:background .2s}
+  .soft:hover{background:rgba(255,255,255,.15)}
+
+  #feedback{min-height:24px;font-weight:600;font-size:var(--S)}
+  #feedback.good{color:#a9d6b0} #feedback.bad{color:#f0a47e} #feedback.info{color:var(--muted)}
+
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .stat{border-radius:12px;padding:8px 14px;display:flex;align-items:baseline;gap:10px}
+  .stat b{font-size:var(--M);line-height:1;font-weight:700}
+  .stat span{font-size:var(--S);font-weight:600;opacity:.85}
+  .s1{background:var(--slate);color:#fff} .s2{background:var(--forest);color:#e4ece1} .s3{background:#3b4849;color:var(--frost)}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .top{font-size:var(--S);font-weight:600;color:var(--frost);background:rgba(255,255,255,.08);border-radius:12px;padding:6px 18px;display:flex;gap:10px;align-items:baseline}
+  .top b{font-size:var(--M);font-weight:700;color:#fff;line-height:1}
+
+  .shake{animation:shake .4s}
+  @keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+
+  /* ---------- Drawing side ---------- */
+  #stage{background:var(--card);overflow:hidden}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .hud{position:absolute;left:24px;top:18px;font-size:var(--M);font-weight:700;color:var(--charcoal);pointer-events:none}
+  .empty{position:absolute;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;color:var(--slate);padding:30px;font-size:var(--S);pointer-events:none}
+  .empty .dots{display:flex;gap:8px;align-items:flex-end}
+  .empty .dots b{border-radius:50%}
+  [hidden]{display:none !important}
+
+  @media (max-width:820px){
+    body{height:auto;overflow:auto}
+    main{height:auto;grid-template-columns:1fr;grid-auto-rows:minmax(480px,auto)}
+    #stage{min-height:440px}
+  }
+</style>
+</head>
+<body>
+<main>
+  <section class="card" id="quiz">
+    <h1>Fibonacci Sequence</h1>
+    <div class="subtitle">Name the next Fibonacci number</div>
+    <p class="rule">Each number is the sum of the two before it. Every correct answer adds a circle with that radius.</p>
+
+    <div class="question">What's the next number?</div>
+    <div class="number">
+      <span class="lbl" id="curLabel">Starting number</span>
+      <span id="current">0</span>
+      <span id="digits"></span>
+    </div>
+
+    <form id="form" autocomplete="off">
+      <input id="guess" inputmode="numeric" placeholder="Type your answer…" aria-label="Your answer">
+      <button class="primary" type="submit">Check</button>
+    </form>
+    <div id="feedback" class="info">Start with 0. What comes next?</div>
+
+    <div class="stats">
+      <div class="stat s1"><b id="sCircles">0</b><span>Circles</span></div>
+      <div class="stat s2"><b id="sStreak">0</b><span>Streak</span></div>
+    </div>
+    <div class="actions">
+      <button class="soft" id="restartBtn" type="button">Restart</button>
+      <div class="top">Top score <b id="topScore">0</b></div>
+    </div>
+  </section>
+
+  <section class="card" id="stage">
+    <canvas id="cv"></canvas>
+    <div class="empty" id="empty">
+      <div class="dots"><b style="width:14px;height:14px;background:#cbd8c7"></b><b style="width:22px;height:22px;background:#79a17c"></b><b style="width:34px;height:34px;background:#16563c"></b></div>
+      Answer correctly and your first circle will appear here.
+    </div>
+    <div class="hud" id="hudMain"></div>
+  </section>
+</main>
+
+<script>
+/* ================= Palette (sampled from the "Plant mom" swatches) ================= */
+const SWATCHES = [
+  '#cbd8c7','#bfd5b8','#b3d5b4','#79a17c','#669973','#56785f','#497b5a','#96ad57','#b3cf7a','#cede87',
+  '#053c21','#16563c','#10633e','#408256','#67c972','#3dbb84','#5ca280','#71c09b','#9ccbb3','#bee3c9',
+  '#8d5339','#a06b51','#c79f8d','#db7542','#736d6f','#b0a1a4','#d6cccd','#9bada1','#6d9479','#5d5d5d'
+];
+// Order so each new circle contrasts with the one in front of it: alternate dark and light.
+const lum = h => { const n = parseInt(h.slice(1), 16); return .2126*(n>>16) + .7152*(n>>8&255) + .0722*(n&255); };
+const sorted = [...SWATCHES].sort((a, b) => lum(a) - lum(b));
+const half = sorted.length / 2;
+const ORDER = [];
+for (let i = 0; i < half; i++){ ORDER.push(sorted[(i*7) % half]); ORDER.push(sorted[half + (i*11) % half]); }
+const colorOf = k => ORDER[(k - 1) % ORDER.length];
+const textOn = h => lum(h) > 150 ? 'rgba(5,60,33,.85)' : 'rgba(255,255,255,.92)';
+
+/* ================= State ================= */
+const fib = [0n, 1n];
+let n = 0;               // circles drawn; current number = fib[n], answer = fib[n+1]
+let streak = 0, best = 0, topScore = 0n, misses = 0, anim = null;
+const DUR = 900;
+try { best = parseInt(localStorage.getItem('fibBest') || '0', 10) || 0; } catch (e) {}
+try { topScore = BigInt(localStorage.getItem('fibTopNum') || '0'); } catch (e) { topScore = 0n; }
+
+const $ = id => document.getElementById(id);
+const ensure = k => { while (fib.length <= k) fib.push(fib[fib.length-1] + fib[fib.length-2]); };
+const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+function short(b){
+  const s = b.toString();
+  if (s.length <= 9) return Number(s).toLocaleString();
+  return `${s[0]}.${s.slice(1,3)}×10${String(s.length-1).split('').map(d => SUP[d]).join('')}`;
+}
+function ratio(a, b){                 // a/b as a float, safe for huge BigInts
+  if (b === 0n) return 0;
+  const bl = b.toString(2).length;
+  if (bl < 1000) return Number(a) / Number(b);
+  const sh = BigInt(bl - 64);
+  return Number(a >> sh) / Number(b >> sh);
+}
+
+
+/* ================= Drawing =================
+   Circles bloom as four petals around one centre, the newest (largest)
+   is drawn first so it lies BEHIND every earlier circle, and the view is
+   scaled so the newest circle fills the frame. */
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0;
+function resize(){
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  W = r.width; H = r.height;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw(performance.now());
+}
+new ResizeObserver(resize).observe(cv);
+
+const ease = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+
+function draw(now){
+  ctx.clearRect(0, 0, W, H);
+  if (n === 0) return;
+  const t = anim ? Math.min(1, (now - anim.start) / DUR) : 1;
+  const e = ease(t);
+
+  const top = 64, pad = Math.max(22, Math.min(W, H) * 0.05);
+  const Rmax = Math.max(5, Math.min(W - 2*pad, H - top - pad) / 4);   // newest ring of four petals fills the frame
+  const cx = W / 2;
+  const cy = top + (H - top - pad) / 2;                                   // shared centre of the bloom
+
+  // zoom: previously the old newest circle filled the frame; now the new one does
+  let zoom = 1, newGrow = 1;
+  if (anim && anim.grow && n > 1){
+    const k = ratio(fib[n], fib[n-1]);          // how much bigger the new circle is
+    zoom = Math.pow(k, 1 - e);                   // >1 at start, 1 at end (log-space ease)
+    newGrow = e;
+  } else if (anim && anim.grow){ newGrow = e; }
+
+  // collect visible circles, newest first (drawn first = furthest back)
+  const list = [];
+  for (let k = n; k >= 1; k--){
+    let r = ratio(fib[k], fib[n]) * Rmax * zoom;
+    if (k === n && anim && anim.grow) r = n > 1 ? lerpR(ratio(fib[n-1], fib[n]) * Rmax * zoom, r, newGrow) : r * newGrow;
+    if (r < 0.35) break;
+    list.push({k, r});
+  }
+  for (const c of list){
+    ctx.fillStyle = colorOf(c.k);
+    ctx.beginPath();
+    for (const [dx, dy] of [[0,-1],[1,0],[0,1],[-1,0]]){ ctx.moveTo(cx + dx*c.r + c.r, cy + dy*c.r); ctx.arc(cx + dx*c.r, cy + dy*c.r, c.r, 0, Math.PI*2); }
+    ctx.fill();
+  }
+  // radius labels sit in the visible band at the top of each circle
+  for (let i = 0; i < list.length; i++){
+    const c = list[i], inner = list[i+1];
+    const band = inner ? 2*c.r - 2*inner.r : 2*c.r;
+    if (band < 16 || c.r < 18) continue;
+    const label = 'r = ' + short(fib[c.k]);
+    const sizes = [parseFloat(getComputedStyle($('hudMain')).fontSize) || 24, parseFloat(getComputedStyle($('feedback')).fontSize) || 16];
+    let fs = 0;
+    for (const z of sizes){
+      ctx.font = `600 ${z}px "Cormorant Garamond", serif`;
+      if (ctx.measureText(label).width <= c.r * 1.3 && z * 1.4 <= band){ fs = z; break; }
+    }
+    if (!fs) continue;
+    const y = inner ? cy - 2*c.r + band / 2 : cy - c.r;
+    ctx.fillStyle = textOn(colorOf(c.k));
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(label, cx, y);
+  }
+
+  if (anim && t < 1) requestAnimationFrame(draw); else anim = null;
+}
+const lerpR = (a, b, t) => a + (b - a) * t;
+function animate(grow){ anim = {start: performance.now(), grow}; requestAnimationFrame(draw); }
+
+/* ================= UI ================= */
+function render(){
+  ensure(n + 1);
+  const cur = fib[n].toString();
+  const cur_el = $('current'); cur_el.innerHTML = '';
+  for (let i = Math.max(0, n - 2); i <= n; i++){
+    const sp = document.createElement('span');
+    sp.textContent = fib[i].toString();
+    if (i < n) sp.className = 'prev';
+    cur_el.appendChild(sp);
+    if (i < n){ const sep = document.createElement('span'); sep.className = 'sep'; sep.textContent = ','; cur_el.appendChild(sep); }
+  }
+  $('digits').textContent = cur.length > 9 ? `${cur.length.toLocaleString()} digits` : '';
+  $('curLabel').textContent = n === 0 ? 'Starting number' : 'Latest numbers';
+
+
+  $('sCircles').textContent = n; $('sStreak').textContent = streak;
+  $('topScore').textContent = short(topScore);
+  $('empty').hidden = n > 0;
+  if (n > 0){
+    $('hudMain').textContent = `Circle ${n}`;
+  } else { $('hudMain').textContent = ''; }
+}
+
+function say(msg, cls){ const f = $('feedback'); f.textContent = msg; f.className = cls; }
+
+function advance(){
+  n++; ensure(n + 1);
+  if (fib[n] > topScore){ topScore = fib[n]; try { localStorage.setItem('fibTopNum', topScore.toString()); } catch (e) {} }
+  misses = 0;
+  render(); animate(true);
+}
+
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const raw = $('guess').value.replace(/[\s,_]/g, '');
+  if (!raw) return;
+  if (!/^\d+$/.test(raw)){ say('Please type a whole number (digits only).', 'bad'); return; }
+  ensure(n + 1);
+  if (BigInt(raw) === fib[n + 1]){
+    streak++; if (streak > best){ best = streak; try { localStorage.setItem('fibBest', best); } catch (e) {} }
+    const msgs = ['Correct.', 'Nice work.', 'Exactly right.', 'Spot on.', 'Well done.'];
+    let m = msgs[Math.floor(Math.random() * msgs.length)];
+    const len = fib[n + 1].toString().length, prevLen = fib[n].toString().length;
+    if (len >= 10 && prevLen < 10) m = 'Ten digits. Impressive.';
+    if (len >= 20 && prevLen < 20) m = 'Twenty digits. Remarkable.';
+    say(m + ' A new ring of petals blooms behind the others.', 'good');
+    $('guess').value = '';
+    advance();
+  } else {
+    streak = 0; misses++;
+    $('guess').classList.remove('shake'); void $('guess').offsetWidth; $('guess').classList.add('shake');
+    say(misses >= 3 ? 'Not quite. Remember the rule: add the two numbers before it.' : 'Not quite. Try again.', 'bad');
+    render();
+  }
+  $('guess').focus();
+});
+
+$('restartBtn').addEventListener('click', () => {
+  n = 0; streak = 0; misses = 0; anim = null;
+  $('guess').value = '';
+  say('Start with 0. What comes next?', 'info');
+  render(); draw(performance.now()); $('guess').focus();
+});
+
+render();
+$('guess').focus();
+</script>
+</body>
+</html>
